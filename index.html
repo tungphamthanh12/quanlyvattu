@@ -571,16 +571,15 @@ async function syncToCloud() {
     localStorage.setItem('materials-backup', JSON.stringify(materials));
     localStorage.setItem('logs-backup', JSON.stringify(logs));
 
-    await fetch(GOOGLE_SCRIPT_URL, {
+    fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'save',
         materials: materials,
         logs: logs
       })
     });
+    
     $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
   } catch (e) {
     console.error('Lỗi đồng bộ Cloud:', e);
