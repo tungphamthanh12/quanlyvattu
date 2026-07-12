@@ -563,6 +563,7 @@ async function loadData() {
     } catch(err) { materials = []; logs = []; }
   }
   render();
+}
 
 async function syncToCloud() {
   try {
@@ -570,17 +571,17 @@ async function syncToCloud() {
     localStorage.setItem('materials-backup', JSON.stringify(materials));
     localStorage.setItem('logs-backup', JSON.stringify(logs));
 
-    // BỎ await ĐỂ CHẠY NGẦM, TRÁNH TREO GIAO DIỆN
-    fetch(GOOGLE_SCRIPT_URL, {
+    await fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'save',
         materials: materials,
         logs: logs
       })
     });
-   
-$('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
+    $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
   } catch (e) {
     console.error('Lỗi đồng bộ Cloud:', e);
     toast('Lỗi kết nối mạng, dữ liệu sẽ được lưu tạm tại thiết bị này');
@@ -594,6 +595,7 @@ async function saveMaterials() {
 async function saveLogs() {
   await syncToCloud();
 }
+
 function statusOf(m){
   const min = Number(m.min)||0;
   if(Number(m.qty) <= 0) return 'crit';
