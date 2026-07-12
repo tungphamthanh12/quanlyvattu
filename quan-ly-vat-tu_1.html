@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quản lý vật tư · Nhà máy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0F1519;
+    --panel:#1A232B;
+    --panel-alt:#212D36;
+    --border:#2B3841;
+    --border-soft:#243038;
+    --text:#E7EDF1;
+    --text-dim:#8CA0AC;
+    --text-faint:#5C6E78;
+    --cyan:#3FD9C7;
+    --cyan-dim:#1E4A47;
+    --amber:#F2A93B;
+    --amber-dim:#4A3A1B;
+    --red:#EA5A5F;
+    --red-dim:#4A1F21;
+    --radius:6px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(63,217,199,0.05), transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:28px 20px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+
+  /* ---- Header / status bar (HMI style) ---- */
+  .topbar{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    margin-bottom:18px;flex-wrap:wrap;gap:14px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:8px;
+    background:linear-gradient(145deg,var(--cyan),#1e8f82);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Space Grotesk';font-weight:700;color:#0F1519;font-size:18px;
+    box-shadow:0 0 0 1px rgba(63,217,199,0.3), 0 4px 14px rgba(63,217,199,0.15);
+  }
+  .brand h1{
+    font-family:'Space Grotesk';font-size:20px;font-weight:600;margin:0;letter-spacing:0.2px;
+  }
+  .brand .sub{
+    font-family:'JetBrains Mono';font-size:11px;color:var(--text-faint);letter-spacing:1px;text-transform:uppercase;margin-top:2px;
+  }
+  .btn{
+    font-family:'Inter';font-weight:600;font-size:13.5px;
+    border:1px solid var(--border);background:var(--panel-alt);color:var(--text);
+    padding:10px 16px;border-radius:var(--radius);cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;transition:.15s;
+  }
+  .btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .btn-primary{
+    background:var(--cyan);color:#0B1A18;border-color:var(--cyan);
+  }
+  .btn-primary:hover{background:#57e3d2;color:#0B1A18;filter:brightness(1.05);}
+  .btn-ghost{background:transparent;}
+  .btn-danger{color:var(--red);}
+  .btn-danger:hover{border-color:var(--red);color:var(--red);}
+  .btn-sm{padding:6px 10px;font-size:12px;border-radius:5px;}
+
+  /* ---- KPI strip ---- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+  .kpi{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);
+    padding:14px 16px;position:relative;overflow:hidden;
+  }
+  .kpi::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kcolor,var(--cyan));
+  }
+  .kpi .label{font-family:'JetBrains Mono';font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:1px;}
+  .kpi .value{font-family:'Space Grotesk';font-size:26px;font-weight:600;margin-top:6px;color:var(--kcolor,var(--text));}
+  .kpi .value small{font-size:13px;color:var(--text-dim);font-weight:500;margin-left:3px;}
+
+  /* ---- Tabs & controls ---- */
+  .controls{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin-bottom:14px;flex-wrap:wrap;
+  }
+  .tabs{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:8px;border:1px solid var(--border-soft);}
+  .tab{
+    font-family:'JetBrains Mono';font-size:12px;padding:8px 14px;border-radius:5px;cursor:pointer;
+    color:var(--text-dim);letter-spacing:0.5px;
+  }
+  .tab.active{background:var(--panel-alt);color:var(--cyan);}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;}
+  input[type=text],select,input[type=number],input[type=date]{
+    font-family:'Inter';font-size:13.5px;color:var(--text);
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:9px 12px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--cyan);}
+  .search-box{position:relative;}
+  .search-box input{padding-left:32px;width:220px;}
+  .search-box::before{
+    content:'⌕';position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-faint);font-size:15px;
+  }
+
+  /* ---- Table panel ---- */
+  .panel{
+    background:var(--panel);border:1px solid var(--border-soft);border-radius:8px;overflow:hidden;
+  }
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    text-align:left;font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:0.8px;text-transform:uppercase;
+    color:var(--text-faint);padding:12px 14px;border-bottom:1px solid var(--border-soft);background:var(--panel-alt);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:12px 14px;border-bottom:1px solid var(--border-soft);font-size:13.5px;vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:rgba(255,255,255,0.015);}
+  .code{font-family:'JetBrains Mono';color:var(--text-dim);font-size:12.5px;}
+  .name-cell .grp{font-family:'JetBrains Mono';font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-top:2px;}
+  .num{font-family:'JetBrains Mono';text-align:right;}
+
+  /* signature: tank-gauge stock indicator */
+  .gauge-cell{display:flex;align-items:center;gap:9px;min-width:150px;}
+  .gauge-track{
+    position:relative;flex:1;height:8px;border-radius:4px;background:var(--panel-alt);
+    border:1px solid var(--border-soft);overflow:hidden;
+  }
+  .gauge-track::after{
+    content:'';position:absolute;left:var(--minpct,0%);top:-2px;bottom:-2px;width:2px;background:var(--text-faint);opacity:.7;
+  }
+  .gauge-fill{height:100%;border-radius:3px 0 0 3px;background:var(--gcolor,var(--cyan));transition:width .25s;}
+  .gauge-num{font-family:'JetBrains Mono';font-size:12.5px;min-width:70px;text-align:right;color:var(--gcolor,var(--text));font-weight:600;}
+
+  .badge{
+    font-family:'JetBrains Mono';font-size:10.5px;padding:3px 8px;border-radius:20px;letter-spacing:0.4px;
+    text-transform:uppercase;display:inline-block;
+  }
+  .badge-ok{background:var(--cyan-dim);color:var(--cyan);}
+  .badge-warn{background:var(--amber-dim);color:var(--amber);}
+  .badge-crit{background:var(--red-dim);color:var(--red);}
+
+  .row-actions{display:flex;gap:6px;justify-content:flex-end;}
+  .icon-btn{
+    width:28px;height:28px;border-radius:5px;border:1px solid var(--border);background:var(--panel-alt);
+    color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;
+  }
+  .icon-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+  .icon-btn.del:hover{border-color:var(--red);color:var(--red);}
+
+  .empty{padding:60px 20px;text-align:center;color:var(--text-faint);}
+  .empty div.big{font-family:'Space Grotesk';font-size:15px;color:var(--text-dim);margin-bottom:6px;}
+
+  /* ---- Modal ---- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(6,10,12,0.7);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    width:100%;max-width:480px;max-height:88vh;overflow-y:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal-head{
+    padding:16px 20px;border-bottom:1px solid var(--border-soft);display:flex;justify-content:space-between;align-items:center;
+  }
+  .modal-head h3{font-family:'Space Grotesk';font-size:16px;margin:0;font-weight:600;}
+  .modal-body{padding:18px 20px;display:flex;flex-direction:column;gap:14px;}
+  .field label{display:block;font-family:'JetBrains Mono';font-size:10.5px;text-transform:uppercase;letter-spacing:0.7px;color:var(--text-faint);margin-bottom:6px;}
+  .field input,.field select{width:100%;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .modal-foot{padding:14px 20px;border-top:1px solid var(--border-soft);display:flex;justify-content:flex-end;gap:8px;}
+  .close-x{background:none;border:none;color:var(--text-faint);font-size:18px;cursor:pointer;}
+  .close-x:hover{color:var(--text);}
+  .helper{font-family:'JetBrains Mono';font-size:11px;color:var(--text-faint);margin-top:-6px;}
+
+  .stock-toggle{display:flex;gap:8px;}
+  .stock-toggle button{
+    flex:1;padding:9px;border-radius:var(--radius);border:1px solid var(--border);background:var(--panel-alt);
+    color:var(--text-dim);font-family:'JetBrains Mono';font-size:12px;cursor:pointer;
+  }
+  .stock-toggle button.active-in{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan);}
+  .stock-toggle button.active-out{background:var(--amber-dim);border-color:var(--amber);color:var(--amber);}
+
+  /* history */
+  .log-row{display:grid;grid-template-columns:90px 1fr 90px 70px 1fr;gap:10px;align-items:center;}
+  @media(max-width:760px){
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    table thead{display:none;}
+    table,tbody,tr,td{display:block;width:100%;}
+    tbody tr{border-bottom:1px solid var(--border-soft);padding:10px 4px;}
+    tbody td{border:none;padding:4px 10px;}
+    .field-row{grid-template-columns:1fr;}
+  }
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--panel-alt);border:1px solid var(--cyan);color:var(--cyan);
+    padding:10px 18px;border-radius:6px;font-family:'JetBrains Mono';font-size:12.5px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:100;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px);}
+
+  /* ---- Import modal ---- */
+  .modal-wide{max-width:920px;}
+  .import-tabs{display:flex;gap:4px;background:var(--panel-alt);padding:4px;border-radius:8px;border:1px solid var(--border-soft);width:fit-content;}
+  .import-tab{font-family:'JetBrains Mono';font-size:11.5px;padding:8px 14px;border-radius:5px;cursor:pointer;color:var(--text-dim);letter-spacing:0.4px;}
+  .import-tab.active{background:var(--panel);color:var(--cyan);}
+  .import-pane{display:none;flex-direction:column;gap:12px;}
+  .import-pane.active{display:flex;}
+  .dropzone{
+    border:1.5px dashed var(--border);border-radius:8px;padding:26px;text-align:center;
+    color:var(--text-dim);cursor:pointer;font-family:'JetBrains Mono';font-size:12.5px;
+    background:var(--panel-alt);
+  }
+  .dropzone:hover{border-color:var(--cyan);color:var(--cyan);}
+  .dropzone.drag{border-color:var(--cyan);background:rgba(63,217,199,0.06);}
+  textarea{
+    font-family:'JetBrains Mono';font-size:12.5px;color:var(--text);
+    background:var(--panel-alt);border:1px solid var(--border);border-radius:var(--radius);
+    padding:10px 12px;width:100%;min-height:110px;resize:vertical;outline:none;
+  }
+  textarea:focus{border-color:var(--cyan);}
+  .ai-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+  .ai-hint{font-family:'JetBrains Mono';font-size:11px;color:var(--text-faint);}
+  .btn-ai{
+    background:linear-gradient(135deg,var(--cyan),#2AB6A5);color:#0B1A18;border:none;
+    font-family:'Inter';font-weight:600;font-size:13px;padding:9px 15px;border-radius:var(--radius);
+    cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn-ai:hover{filter:brightness(1.08);}
+  .btn-ai:disabled{opacity:.55;cursor:not-allowed;filter:none;}
+  .spinner{
+    width:13px;height:13px;border-radius:50%;border:2px solid rgba(11,26,24,0.35);
+    border-top-color:#0B1A18;animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .ai-status{font-family:'JetBrains Mono';font-size:11.5px;color:var(--cyan);min-height:16px;}
+
+  .preview-wrap{border:1px solid var(--border-soft);border-radius:8px;overflow:auto;max-height:340px;}
+  .preview-wrap table{width:100%;}
+  .preview-wrap thead th{position:sticky;top:0;z-index:1;}
+  .preview-wrap input{
+    width:100%;background:transparent;border:1px solid transparent;border-radius:4px;
+    padding:5px 6px;font-size:12.5px;color:var(--text);
+  }
+  .preview-wrap input:hover,.preview-wrap input:focus{border-color:var(--border);background:var(--panel-alt);}
+  .prow-uncertain td{background:rgba(242,169,59,0.06);}
+  .prow-uncertain{position:relative;}
+  .uncertain-flag{
+    display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amber);
+    margin-right:6px;flex-shrink:0;vertical-align:middle;
+  }
+  .preview-summary{font-family:'JetBrains Mono';font-size:11.5px;color:var(--text-dim);}
+  .preview-summary b{color:var(--amber);font-weight:600;}
+  .col-chk{width:32px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">⚡</div>
+      <div>
+        <h1>Quản lý vật tư</h1>
+        <div class="sub" id="siteSub">Kho vật tư · Xưởng tự động hóa</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost" id="btnExport">⇩ Xuất CSV</button>
+      <button class="btn btn-ghost" id="btnImport">⇪ Nhập Excel / AI</button>
+      <button class="btn btn-primary" id="btnAdd">+ Thêm vật tư</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi" style="--kcolor:var(--cyan)">
+      <div class="label">Tổng số mã vật tư</div>
+      <div class="value" id="kpiTotal">0</div>
+    </div>
+    <div class="kpi" style="--kcolor:var(--amber)">
+      <div class="label">Sắp hết hàng</div>
+      <div class="value" id="kpiLow">0</div>
+    </div>
+    <div class="kpi" style="--kcolor:var(--red)">
+      <div class="label">Đã hết hàng</div>
+      <div class="value" id="kpiOut">0</div>
+    </div>
+    <div class="kpi" style="--kcolor:var(--cyan)">
+      <div class="label">Giá trị tồn kho</div>
+      <div class="value" id="kpiValue">0<small>VNĐ</small></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="tabs">
+      <div class="tab active" data-tab="list">DANH MỤC</div>
+      <div class="tab" data-tab="log">LỊCH SỬ NHẬP–XUẤT</div>
+    </div>
+    <div class="filters" id="listFilters">
+      <div class="search-box"><input type="text" id="searchInput" placeholder="Tìm mã, tên vật tư..."></div>
+      <select id="groupFilter"><option value="">Tất cả nhóm</option></select>
+      <select id="statusFilter">
+        <option value="">Tất cả trạng thái</option>
+        <option value="ok">Bình thường</option>
+        <option value="warn">Sắp hết</option>
+        <option value="crit">Hết hàng</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="panel" id="listPanel">
+    <table>
+      <thead>
+        <tr>
+          <th>Mã VT</th>
+          <th>Tên vật tư</th>
+          <th>Tồn kho</th>
+          <th>Đơn vị</th>
+          <th class="num">Đơn giá</th>
+          <th>Trạng thái</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tblBody"></tbody>
+    </table>
+    <div class="empty" id="emptyState" style="display:none;">
+      <div class="big">Chưa có vật tư nào</div>
+      Nhấn "+ Thêm vật tư" để bắt đầu quản lý kho.
+    </div>
+  </div>
+
+  <div class="panel" id="logPanel" style="display:none;">
+    <table>
+      <thead>
+        <tr><th>Thời gian</th><th>Vật tư</th><th>Loại</th><th class="num">Số lượng</th><th>Ghi chú</th></tr>
+      </thead>
+      <tbody id="logBody"></tbody>
+    </table>
+    <div class="empty" id="logEmpty" style="display:none;">
+      <div class="big">Chưa có giao dịch</div>
+      Lịch sử nhập / xuất kho sẽ hiển thị tại đây.
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: Add/Edit item -->
+<div class="overlay" id="itemOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="itemModalTitle">Thêm vật tư</h3>
+      <button class="close-x" data-close="itemOverlay">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Tên vật tư *</label>
+        <input type="text" id="fName" placeholder="VD: Cáp điện 3x2.5mm CVV">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Mã vật tư</label>
+          <input type="text" id="fCode" placeholder="Tự sinh nếu để trống">
+        </div>
+        <div class="field">
+          <label>Nhóm vật tư *</label>
+          <input type="text" id="fGroup" list="groupList" placeholder="VD: Cáp điện">
+          <datalist id="groupList"></datalist>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Đơn vị tính *</label>
+          <input type="text" id="fUnit" placeholder="VD: mét, cái, kg, lít">
+        </div>
+        <div class="field">
+          <label>Tồn kho hiện tại *</label>
+          <input type="number" id="fQty" min="0" step="any" placeholder="0">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Định mức tối thiểu</label>
+          <input type="number" id="fMin" min="0" step="any" placeholder="Cảnh báo khi dưới mức này">
+        </div>
+        <div class="field">
+          <label>Đơn giá (VNĐ)</label>
+          <input type="number" id="fPrice" min="0" step="any" placeholder="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Nhà cung cấp</label>
+        <input type="text" id="fSupplier" placeholder="VD: Công ty TNHH...">
+      </div>
+      <div class="field">
+        <label>Ghi chú</label>
+        <input type="text" id="fNote" placeholder="Vị trí lưu kho, quy cách...">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close="itemOverlay">Hủy</button>
+      <button class="btn btn-primary" id="btnSaveItem">Lưu vật tư</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Stock In/Out -->
+<div class="overlay" id="stockOverlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <h3>Nhập / Xuất kho</h3>
+      <button class="close-x" data-close="stockOverlay">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-family:'Space Grotesk';font-size:15px;" id="stockItemName">—</div>
+      <div class="helper" id="stockItemMeta">Tồn hiện tại: — </div>
+      <div class="stock-toggle">
+        <button id="btnModeIn" class="active-in">↓ NHẬP KHO</button>
+        <button id="btnModeOut">↑ XUẤT KHO</button>
+      </div>
+      <div class="field">
+        <label>Số lượng</label>
+        <input type="number" id="fStockQty" min="0" step="any" placeholder="0">
+      </div>
+      <div class="field">
+        <label>Ghi chú giao dịch</label>
+        <input type="text" id="fStockNote" placeholder="VD: Nhập từ NCC / Xuất cho công trình...">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close="stockOverlay">Hủy</button>
+      <button class="btn btn-primary" id="btnConfirmStock">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Import Excel / AI -->
+<div class="overlay" id="importOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>Nhập nhiều vật tư · Excel & AI</h3>
+      <button class="close-x" data-close="importOverlay">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="import-tabs">
+        <div class="import-tab active" data-itab="file">TẢI FILE EXCEL/CSV</div>
+        <div class="import-tab" data-itab="text">DÁN DANH SÁCH · AI PHÂN TÍCH</div>
+      </div>
+
+      <!-- File import pane -->
+      <div class="import-pane active" id="paneFile">
+        <div class="dropzone" id="dropzone">
+          📄 Kéo thả file .xlsx / .xls / .csv vào đây, hoặc bấm để chọn file<br>
+          <span style="opacity:.7">Cột gợi ý: Tên vật tư, Mã, Nhóm, Đơn vị, Số lượng, Định mức tối thiểu, Đơn giá, Nhà cung cấp</span>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+        </div>
+        <div class="ai-row">
+          <span class="ai-hint" id="fileMeta"></span>
+          <button class="btn-ai" id="btnAiCleanFile" style="display:none;">🤖 Chuẩn hóa &amp; phân loại bằng AI</button>
+        </div>
+      </div>
+
+      <!-- Text/AI import pane -->
+      <div class="import-pane" id="paneText">
+        <div class="field" style="margin:0;">
+          <label>Dán danh sách vật tư (chép từ hóa đơn, tin nhắn, ghi chú tay đã gõ lại...)</label>
+          <textarea id="rawTextInput" placeholder="VD:&#10;- Cáp CVV 3x2.5 - 50m&#10;- Ống hơi PU 6mm cuộn 100m x2&#10;- Xy lanh dẫn hướng SMC 20 cây&#10;- Nhớt bôi trơn máy nén 5 lít x3 can"></textarea>
+        </div>
+        <div class="ai-row">
+          <span class="ai-hint">AI sẽ tự tách tên, đơn vị, số lượng và phân nhóm vật tư</span>
+          <button class="btn-ai" id="btnAiParseText">🤖 Phân tích bằng AI</button>
+        </div>
+      </div>
+
+      <div class="ai-status" id="aiStatus"></div>
+
+      <div id="previewSection" style="display:none;">
+        <div class="ai-row" style="margin-bottom:2px;">
+          <div class="preview-summary" id="previewSummary"></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-ghost btn-sm" id="btnSelectAll">Chọn tất cả</button>
+            <button class="btn btn-ghost btn-sm" id="btnSelectNone">Bỏ chọn</button>
+          </div>
+        </div>
+        <div class="preview-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-chk"></th>
+                <th>Tên vật tư</th>
+                <th>Mã</th>
+                <th>Nhóm</th>
+                <th>ĐVT</th>
+                <th>Tồn</th>
+                <th>Định mức</th>
+                <th>Đơn giá</th>
+                <th>NCC</th>
+              </tr>
+            </thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close="importOverlay">Đóng</button>
+      <button class="btn btn-primary" id="btnConfirmImport" style="display:none;">Thêm vật tư đã chọn</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Đã lưu</div>
+
+<script>
+const STORAGE_KEY = 'materials-v1';
+const LOG_KEY = 'material-tx-v1';
+
+let materials = [];
+let logs = [];
+let editingId = null;
+let stockTargetId = null;
+let stockMode = 'in';
+let activeTab = 'list';
+
+const $ = s => document.querySelector(s);
+const fmt = n => Number(n||0).toLocaleString('vi-VN');
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+async function loadData(){
+  try{
+    const r = await window.storage.get(STORAGE_KEY);
+    materials = r ? JSON.parse(r.value) : [];
+  }catch(e){ materials = []; }
+  try{
+    const r2 = await window.storage.get(LOG_KEY);
+    logs = r2 ? JSON.parse(r2.value) : [];
+  }catch(e){ logs = []; }
+  render();
+}
+async function saveMaterials(){
+  try{ await window.storage.set(STORAGE_KEY, JSON.stringify(materials)); }
+  catch(e){ console.error('Lỗi lưu vật tư', e); toast('Lỗi khi lưu dữ liệu'); }
+}
+async function saveLogs(){
+  try{ await window.storage.set(LOG_KEY, JSON.stringify(logs)); }
+  catch(e){ console.error('Lỗi lưu lịch sử', e); }
+}
+
+function statusOf(m){
+  const min = Number(m.min)||0;
+  if(Number(m.qty) <= 0) return 'crit';
+  if(min > 0 && Number(m.qty) <= min) return 'warn';
+  return 'ok';
+}
+
+function render(){
+  renderGroupFilter();
+  renderKpis();
+  if(activeTab==='list') renderTable(); else renderLog();
+}
+
+function renderGroupFilter(){
+  const sel = $('#groupFilter');
+  const cur = sel.value;
+  const groups = [...new Set(materials.map(m=>m.group).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Tất cả nhóm</option>' + groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  sel.value = cur;
+  $('#groupList').innerHTML = groups.map(g=>`<option value="${esc(g)}">`).join('');
+}
+
+function renderKpis(){
+  const total = materials.length;
+  const low = materials.filter(m=>statusOf(m)==='warn').length;
+  const out = materials.filter(m=>statusOf(m)==='crit').length;
+  const value = materials.reduce((s,m)=> s + (Number(m.qty)||0)*(Number(m.price)||0), 0);
+  $('#kpiTotal').textContent = total;
+  $('#kpiLow').textContent = low;
+  $('#kpiOut').textContent = out;
+  $('#kpiValue').innerHTML = fmt(value) + '<small>VNĐ</small>';
+}
+
+function esc(s){
+  return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function statusBadge(st){
+  if(st==='crit') return '<span class="badge badge-crit">Hết hàng</span>';
+  if(st==='warn') return '<span class="badge badge-warn">Sắp hết</span>';
+  return '<span class="badge badge-ok">Bình thường</span>';
+}
+
+function renderTable(){
+  const q = $('#searchInput').value.trim().toLowerCase();
+  const g = $('#groupFilter').value;
+  const s = $('#statusFilter').value;
+
+  let rows = materials.filter(m=>{
+    if(q && !(m.name.toLowerCase().includes(q) || (m.code||'').toLowerCase().includes(q))) return false;
+    if(g && m.group !== g) return false;
+    if(s && statusOf(m) !== s) return false;
+    return true;
+  });
+
+  const body = $('#tblBody');
+  $('#emptyState').style.display = rows.length ? 'none' : 'block';
+  body.innerHTML = rows.map(m=>{
+    const st = statusOf(m);
+    const color = st==='crit' ? 'var(--red)' : st==='warn' ? 'var(--amber)' : 'var(--cyan)';
+    const min = Number(m.min)||0;
+    const maxScale = Math.max(Number(m.qty)||0, min*2, 1);
+    const pct = Math.min(100, ((Number(m.qty)||0)/maxScale)*100);
+    const minPct = min>0 ? Math.min(100,(min/maxScale)*100) : 0;
+    return `
+    <tr>
+      <td class="code">${esc(m.code)}</td>
+      <td class="name-cell">
+        ${esc(m.name)}
+        <span class="grp">${esc(m.group||'—')}</span>
+      </td>
+      <td>
+        <div class="gauge-cell" style="--gcolor:${color}">
+          <div class="gauge-track" style="--minpct:${minPct}%">
+            <div class="gauge-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="gauge-num">${fmt(m.qty)}</div>
+        </div>
+      </td>
+      <td>${esc(m.unit)}</td>
+      <td class="num">${fmt(m.price)}</td>
+      <td>${statusBadge(st)}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" title="Nhập/Xuất" data-stock="${m.id}">⇅</button>
+          <button class="icon-btn" title="Sửa" data-edit="${m.id}">✎</button>
+          <button class="icon-btn del" title="Xóa" data-del="${m.id}">🗑</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  body.querySelectorAll('[data-stock]').forEach(b=>b.onclick=()=>openStock(b.dataset.stock));
+  body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
+  body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delItem(b.dataset.del));
+}
+
+function renderLog(){
+  const body = $('#logBody');
+  const sorted = [...logs].sort((a,b)=> new Date(b.time)-new Date(a.time));
+  $('#logEmpty').style.display = sorted.length ? 'none' : 'block';
+  body.innerHTML = sorted.map(l=>{
+    const color = l.type==='in' ? 'var(--cyan)' : 'var(--amber)';
+    const sign = l.type==='in' ? '+' : '−';
+    const label = l.type==='in' ? 'NHẬP' : 'XUẤT';
+    const dt = new Date(l.time);
+    return `<tr>
+      <td class="code">${dt.toLocaleDateString('vi-VN')} ${dt.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${esc(l.itemName)}</td>
+      <td><span class="badge" style="background:transparent;border:1px solid ${color};color:${color}">${label}</span></td>
+      <td class="num" style="color:${color}">${sign}${fmt(l.qty)}</td>
+      <td class="code">${esc(l.note||'—')}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---- Item modal ---- */
+function openAdd(){
+  editingId = null;
+  $('#itemModalTitle').textContent = 'Thêm vật tư';
+  ['fName','fCode','fGroup','fUnit','fQty','fMin','fPrice','fSupplier','fNote'].forEach(id=>$('#'+id).value='');
+  $('#itemOverlay').classList.add('show');
+  $('#fName').focus();
+}
+function openEdit(id){
+  const m = materials.find(x=>x.id===id);
+  if(!m) return;
+  editingId = id;
+  $('#itemModalTitle').textContent = 'Sửa vật tư';
+  $('#fName').value = m.name;
+  $('#fCode').value = m.code;
+  $('#fGroup').value = m.group||'';
+  $('#fUnit').value = m.unit||'';
+  $('#fQty').value = m.qty;
+  $('#fMin').value = m.min||'';
+  $('#fPrice').value = m.price||'';
+  $('#fSupplier').value = m.supplier||'';
+  $('#fNote').value = m.note||'';
+  $('#itemOverlay').classList.add('show');
+}
+function genCode(){
+  const n = materials.length + 1;
+  return 'VT' + String(n).padStart(4,'0');
+}
+async function saveItem(){
+  const name = $('#fName').value.trim();
+  const group = $('#fGroup').value.trim();
+  const unit = $('#fUnit').value.trim();
+  const qty = $('#fQty').value;
+  if(!name || !group || !unit || qty===''){
+    toast('Vui lòng nhập đủ Tên, Nhóm, Đơn vị, Tồn kho'); return;
+  }
+  const data = {
+    name, group, unit,
+    qty: Number(qty)||0,
+    min: Number($('#fMin').value)||0,
+    price: Number($('#fPrice').value)||0,
+    supplier: $('#fSupplier').value.trim(),
+    note: $('#fNote').value.trim(),
+  };
+  if(editingId){
+    const idx = materials.findIndex(x=>x.id===editingId);
+    materials[idx] = {...materials[idx], ...data, code: $('#fCode').value.trim()||materials[idx].code};
+  } else {
+    materials.push({
+      id: crypto.randomUUID(),
+      code: $('#fCode').value.trim() || genCode(),
+      ...data
+    });
+  }
+  await saveMaterials();
+  closeOverlay('itemOverlay');
+  render();
+  toast('Đã lưu vật tư');
+}
+async function delItem(id){
+  const m = materials.find(x=>x.id===id);
+  if(!m) return;
+  if(!confirm(`Xóa vật tư "${m.name}"? Hành động này không thể hoàn tác.`)) return;
+  materials = materials.filter(x=>x.id!==id);
+  await saveMaterials();
+  render();
+  toast('Đã xóa vật tư');
+}
+
+/* ---- Stock modal ---- */
+function openStock(id){
+  const m = materials.find(x=>x.id===id);
+  if(!m) return;
+  stockTargetId = id;
+  stockMode = 'in';
+  setStockMode('in');
+  $('#stockItemName').textContent = m.name;
+  $('#stockItemMeta').textContent = `Tồn hiện tại: ${fmt(m.qty)} ${m.unit}`;
+  $('#fStockQty').value = '';
+  $('#fStockNote').value = '';
+  $('#stockOverlay').classList.add('show');
+}
+function setStockMode(mode){
+  stockMode = mode;
+  $('#btnModeIn').classList.toggle('active-in', mode==='in');
+  $('#btnModeOut').classList.toggle('active-out', mode==='out');
+}
+async function confirmStock(){
+  const m = materials.find(x=>x.id===stockTargetId);
+  if(!m) return;
+  const qty = Number($('#fStockQty').value);
+  if(!qty || qty<=0){ toast('Nhập số lượng hợp lệ'); return; }
+  if(stockMode==='out' && qty > Number(m.qty)){
+    if(!confirm('Số lượng xuất vượt tồn kho hiện tại. Vẫn tiếp tục?')) return;
+  }
+  m.qty = stockMode==='in' ? Number(m.qty)+qty : Number(m.qty)-qty;
+  await saveMaterials();
+  logs.push({
+    id: crypto.randomUUID(),
+    itemId: m.id,
+    itemName: m.name,
+    type: stockMode,
+    qty,
+    note: $('#fStockNote').value.trim(),
+    time: new Date().toISOString()
+  });
+  await saveLogs();
+  closeOverlay('stockOverlay');
+  render();
+  toast(stockMode==='in' ? 'Đã nhập kho' : 'Đã xuất kho');
+}
+
+function closeOverlay(id){ $('#'+id).classList.remove('show'); }
+
+function exportCSV(){
+  if(!materials.length){ toast('Chưa có dữ liệu để xuất'); return; }
+  const headers = ['Mã VT','Tên vật tư','Nhóm','Đơn vị','Tồn kho','Định mức tối thiểu','Đơn giá','Nhà cung cấp','Ghi chú'];
+  const rows = materials.map(m=>[m.code,m.name,m.group,m.unit,m.qty,m.min,m.price,m.supplier,m.note]);
+  const csv = [headers, ...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'danh-muc-vat-tu.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---- Wire up events ---- */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    activeTab = t.dataset.tab;
+    $('#listPanel').style.display = activeTab==='list' ? '' : 'none';
+    $('#logPanel').style.display = activeTab==='log' ? '' : 'none';
+    $('#listFilters').style.display = activeTab==='list' ? '' : 'none';
+    render();
+  };
+});
+$('#btnAdd').onclick = openAdd;
+$('#btnSaveItem').onclick = saveItem;
+$('#btnConfirmStock').onclick = confirmStock;
+$('#btnModeIn').onclick = ()=>setStockMode('in');
+$('#btnModeOut').onclick = ()=>setStockMode('out');
+$('#btnExport').onclick = exportCSV;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOverlay(b.dataset.close));
+document.querySelectorAll('.overlay').forEach(o=>{
+  o.addEventListener('click', e=>{ if(e.target===o) o.classList.remove('show'); });
+});
+$('#searchInput').oninput = renderTable;
+$('#groupFilter').onchange = renderTable;
+$('#statusFilter').onchange = renderTable;
+
+/* =======================================================
+   NHẬP EXCEL / CSV + XỬ LÝ BẰNG AI
+   ======================================================= */
+let previewRows = []; // {selected, name, code, group, unit, qty, min, price, supplier, uncertain, reason}
+
+const FIELD_SYNONYMS = {
+  name:    ['ten vat tu','ten hang','ten vt','ten','tenvattu','name','ten thiet bi','mo ta','description'],
+  code:    ['ma vat tu','ma vt','ma so','ma hang','code','ma'],
+  group:   ['nhom','nhom vat tu','loai','phan loai','category','group'],
+  unit:    ['don vi','don vi tinh','dvt','unit'],
+  qty:     ['so luong','ton kho','ton','sl','qty','quantity','so luong ton'],
+  min:     ['dinh muc','dinh muc toi thieu','muc toi thieu','min','ton toi thieu'],
+  price:   ['don gia','gia','price','thanh tien don gia','unit price'],
+  supplier:['nha cung cap','ncc','supplier','nha may','don vi cung cap'],
+  note:    ['ghi chu','note','mo ta them']
+};
+function stripDiacritics(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim();
+}
+function mapHeader(h){
+  const k = stripDiacritics(h).replace(/[^a-z0-9 ]/g,'').trim();
+  for(const field in FIELD_SYNONYMS){
+    if(FIELD_SYNONYMS[field].some(syn => k === syn || k.includes(syn))) return field;
+  }
+  return null;
+}
+
+/* ---- Tabs inside import modal ---- */
+document.querySelectorAll('.import-tab').forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll('.import-tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.import-pane').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    $('#pane'+(t.dataset.itab==='file'?'File':'Text')).classList.add('active');
+  };
+});
+
+$('#btnImport').onclick = ()=>{
+  previewRows = [];
+  $('#previewSection').style.display = 'none';
+  $('#btnConfirmImport').style.display = 'none';
+  $('#aiStatus').textContent = '';
+  $('#fileMeta').textContent = '';
+  $('#btnAiCleanFile').style.display = 'none';
+  $('#fileInput').value = '';
+  $('#rawTextInput').value = '';
+  $('#importOverlay').classList.add('show');
+};
+
+/* ---- File drop / picker ---- */
+const dropzone = $('#dropzone');
+dropzone.onclick = ()=> $('#fileInput').click();
+dropzone.addEventListener('dragover', e=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', ()=> dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e=>{
+  e.preventDefault(); dropzone.classList.remove('drag');
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+$('#fileInput').onchange = e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); };
+
+let lastParsedRows = []; // raw objects from sheet, for AI cleanup
+
+function handleFile(file){
+  const reader = new FileReader();
+  reader.onload = evt=>{
+    try{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, {defval:''});
+      if(!rows.length){ toast('File không có dữ liệu'); return; }
+      lastParsedRows = rows;
+      const headers = Object.keys(rows[0]);
+      const mapped = headers.map(mapHeader).filter(Boolean);
+      $('#fileMeta').textContent = `Đã đọc ${rows.length} dòng · nhận diện ${mapped.length}/${headers.length} cột`;
+      $('#btnAiCleanFile').style.display = 'inline-flex';
+
+      // Local (non-AI) best-effort mapping for instant preview
+      const localRows = rows.map(r=>{
+        const out = {name:'',code:'',group:'',unit:'',qty:0,min:0,price:0,supplier:'',note:'',uncertain:false,reason:''};
+        headers.forEach(h=>{
+          const f = mapHeader(h);
+          if(!f) return;
+          if(f==='qty'||f==='min'||f==='price') out[f] = Number(String(r[h]).replace(/[^\d.-]/g,'')) || 0;
+          else out[f] = String(r[h]).trim();
+        });
+        if(!out.name){ out.uncertain = true; out.reason = 'Không nhận diện được cột tên vật tư'; }
+        return out;
+      });
+      showPreview(localRows, 'Đã đọc trực tiếp từ file. Có thể bấm "Chuẩn hóa & phân loại bằng AI" để AI tự phân nhóm, chuẩn hóa đơn vị và gắn cờ dữ liệu chưa chắc chắn.');
+    }catch(err){
+      console.error(err);
+      toast('Không đọc được file. Kiểm tra định dạng .xlsx/.xls/.csv');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ---- Claude API call (structured JSON) ---- */
+async function aiNormalize(items){
+  const system = `Bạn là trợ lý xử lý dữ liệu kho vật tư cho nhà máy công nghiệp/dược phẩm tại Việt Nam.
+Với mỗi mục đầu vào (có thể lộn xộn, viết tắt, thiếu thông tin, gộp nhiều ý trong 1 dòng), hãy chuẩn hóa thành 1 đối tượng JSON với đúng các trường sau:
+- name: tên vật tư đầy đủ, chuẩn hóa, viết hoa chữ cái đầu
+- code: mã vật tư nếu có trong dữ liệu gốc, ngược lại để chuỗi rỗng
+- group: PHẢI thuộc một trong các nhóm sau (chọn phù hợp nhất): "Cáp điện", "Ống & khí nén", "Phụ kiện cơ khí", "Dầu mỡ bôi trơn", "Thiết bị điện", "Cảm biến & PLC", "Van & xy lanh", "Vật tư tiêu hao", "Khác"
+- unit: đơn vị tính chuẩn (cái, mét, kg, lít, cuộn, bộ, thùng...)
+- qty: số lượng dạng số (0 nếu không rõ)
+- min: định mức tồn tối thiểu dạng số (0 nếu không có thông tin)
+- price: đơn giá VNĐ dạng số (0 nếu không rõ)
+- supplier: nhà cung cấp nếu có, ngược lại chuỗi rỗng
+- note: ghi chú thêm nếu có, ngược lại chuỗi rỗng
+- uncertain: true nếu bạn phải suy đoán nhiều (thiếu số lượng, đơn vị không rõ, tên mơ hồ...), false nếu dữ liệu rõ ràng
+- reason: lý do ngắn gọn (dưới 12 từ) nếu uncertain=true, ngược lại chuỗi rỗng
+
+Trả về DUY NHẤT một mảng JSON hợp lệ, không thêm chữ nào khác, không dùng markdown code fence, không giải thích.`;
+
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system,
+      messages: [{ role: "user", content: JSON.stringify(items) }]
+    })
+  });
+  const data = await res.json();
+  const textBlock = (data.content||[]).find(c=>c.type==='text');
+  if(!textBlock) throw new Error('Không có phản hồi từ AI');
+  let clean = textBlock.text.trim().replace(/^```json/i,'').replace(/^```/,'').replace(/```$/,'').trim();
+  return JSON.parse(clean);
+}
+
+async function runAiBatches(items, statusPrefix){
+  const BATCH = 12;
+  const batches = [];
+  for(let i=0;i<items.length;i+=BATCH) batches.push(items.slice(i,i+BATCH));
+  let results = [];
+  for(let i=0;i<batches.length;i++){
+    $('#aiStatus').innerHTML = `<span class="spinner" style="border-top-color:var(--cyan);border-color:rgba(63,217,199,0.25)"></span> ${statusPrefix} · lô ${i+1}/${batches.length}...`;
+    try{
+      const out = await aiNormalize(batches[i]);
+      results = results.concat(out);
+    }catch(err){
+      console.error(err);
+      toast(`Lỗi AI ở lô ${i+1}, đã bỏ qua lô này`);
+    }
+  }
+  return results;
+}
+
+$('#btnAiCleanFile').onclick = async ()=>{
+  if(!lastParsedRows.length) return;
+  $('#btnAiCleanFile').disabled = true;
+  const items = lastParsedRows.map(r=>{
+    // send raw header:value pairs so AI can interpret freely
+    return r;
+  });
+  const result = await runAiBatches(items, 'AI đang chuẩn hóa & phân loại');
+  $('#aiStatus').textContent = '';
+  $('#btnAiCleanFile').disabled = false;
+  if(result.length) showPreview(result, 'Đã chuẩn hóa bằng AI. Vui lòng kiểm tra các dòng được đánh dấu chấm vàng trước khi thêm vào kho.');
+};
+
+$('#btnAiParseText').onclick = async ()=>{
+  const text = $('#rawTextInput').value.trim();
+  if(!text){ toast('Vui lòng dán danh sách vật tư trước'); return; }
+  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!lines.length){ toast('Không có nội dung hợp lệ'); return; }
+  const btn = $('#btnAiParseText');
+  btn.disabled = true;
+  const result = await runAiBatches(lines, 'AI đang phân tích danh sách');
+  $('#aiStatus').textContent = '';
+  btn.disabled = false;
+  if(result.length) showPreview(result, 'Đã phân tích bằng AI. Vui lòng kiểm tra các dòng được đánh dấu chấm vàng trước khi thêm vào kho.');
+  else toast('AI không trích xuất được dữ liệu hợp lệ');
+};
+
+function showPreview(rows, summaryNote){
+  previewRows = rows.map(r=>({
+    selected:true,
+    name:r.name||'', code:r.code||'', group:r.group||'', unit:r.unit||'',
+    qty:Number(r.qty)||0, min:Number(r.min)||0, price:Number(r.price)||0,
+    supplier:r.supplier||'', note:r.note||'',
+    uncertain: !!r.uncertain, reason:r.reason||''
+  }));
+  const uncertainCount = previewRows.filter(r=>r.uncertain).length;
+  $('#previewSummary').innerHTML = `${previewRows.length} dòng đọc được${uncertainCount?` · <b>${uncertainCount} dòng cần kiểm tra lại</b>`:''}. ${summaryNote||''}`;
+  $('#previewSection').style.display = 'block';
+  $('#btnConfirmImport').style.display = 'inline-flex';
+  renderPreviewTable();
+}
+
+function renderPreviewTable(){
+  const body = $('#previewBody');
+  body.innerHTML = previewRows.map((r,i)=>`
+    <tr class="${r.uncertain?'prow-uncertain':''}" title="${r.uncertain?esc(r.reason):''}">
+      <td class="col-chk"><input type="checkbox" ${r.selected?'checked':''} data-pchk="${i}"></td>
+      <td>${r.uncertain?'<span class="uncertain-flag"></span>':''}<input type="text" value="${esc(r.name)}" data-pf="${i}:name"></td>
+      <td><input type="text" value="${esc(r.code)}" data-pf="${i}:code" style="width:80px;"></td>
+      <td><input type="text" value="${esc(r.group)}" data-pf="${i}:group" style="width:110px;"></td>
+      <td><input type="text" value="${esc(r.unit)}" data-pf="${i}:unit" style="width:70px;"></td>
+      <td><input type="number" value="${r.qty}" data-pf="${i}:qty" style="width:70px;"></td>
+      <td><input type="number" value="${r.min}" data-pf="${i}:min" style="width:70px;"></td>
+      <td><input type="number" value="${r.price}" data-pf="${i}:price" style="width:90px;"></td>
+      <td><input type="text" value="${esc(r.supplier)}" data-pf="${i}:supplier" style="width:100px;"></td>
+    </tr>`).join('');
+  body.querySelectorAll('[data-pchk]').forEach(c=> c.onchange = ()=>{ previewRows[c.dataset.pchk].selected = c.checked; });
+  body.querySelectorAll('[data-pf]').forEach(inp=>{
+    inp.onchange = ()=>{
+      const [idx,field] = inp.dataset.pf.split(':');
+      previewRows[idx][field] = (field==='qty'||field==='min'||field==='price') ? Number(inp.value)||0 : inp.value;
+    };
+  });
+}
+
+$('#btnSelectAll').onclick = ()=>{ previewRows.forEach(r=>r.selected=true); renderPreviewTable(); };
+$('#btnSelectNone').onclick = ()=>{ previewRows.forEach(r=>r.selected=false); renderPreviewTable(); };
+
+$('#btnConfirmImport').onclick = async ()=>{
+  const chosen = previewRows.filter(r=>r.selected && r.name.trim());
+  if(!chosen.length){ toast('Chưa chọn dòng nào hợp lệ để thêm'); return; }
+  chosen.forEach(r=>{
+    materials.push({
+      id: crypto.randomUUID(),
+      code: r.code.trim() || genCode(),
+      name: r.name.trim(),
+      group: r.group.trim() || 'Khác',
+      unit: r.unit.trim() || 'cái',
+      qty: Number(r.qty)||0,
+      min: Number(r.min)||0,
+      price: Number(r.price)||0,
+      supplier: r.supplier.trim(),
+      note: r.note||''
+    });
+  });
+  await saveMaterials();
+  closeOverlay('importOverlay');
+  render();
+  toast(`Đã thêm ${chosen.length} vật tư vào kho`);
+};
+
+loadData();
+</script>
+</body>
+</html>
