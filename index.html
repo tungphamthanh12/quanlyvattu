@@ -542,26 +542,59 @@ function toast(msg){
   clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
 }
 
-async function loadData(){
-  try{
-    const r = await window.storage.get(STORAGE_KEY);
-    materials = r ? JSON.parse(r.value) : [];
-  }catch(e){ materials = []; }
-  try{
-    const r2 = await window.storage.get(LOG_KEY);
-    logs = r2 ? JSON.parse(r2.value) : [];
-  }catch(e){ logs = []; }
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwKNPCqPvui2UcoZ4VS_zXNTfJL8cfokobfWk3pEEpMVclodMbH8hqm0_f419srMJurmA/exec";
+
+async function loadData() {
+  try {
+    $('#siteSub').textContent = "🔄 Đang tải dữ liệu từ Google Sheets...";
+    const response = await fetch(`${GOOGLE_SCRIPT_URL}?action=get`);
+    const data = await response.json();
+    materials = data.materials || [];
+    logs = data.logs || [];
+    $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
+  } catch (e) {
+    console.error('Lỗi tải dữ liệu Cloud:', e);
+    toast('Không thể tải dữ liệu từ Cloud, đang dùng cache tạm');
+    try {
+      const r = localStorage.getItem('materials-backup');
+      materials = r ? JSON.parse(r) : [];
+      const r2 = localStorage.getItem('logs-backup');
+      logs = r2 ? JSON.parse(r2) : [];
+    } catch(err) { materials = []; logs = []; }
+  }
   render();
-}
-async function saveMaterials(){
-  try{ await window.storage.set(STORAGE_KEY, JSON.stringify(materials)); }
-  catch(e){ console.error('Lỗi lưu vật tư', e); toast('Lỗi khi lưu dữ liệu'); }
-}
-async function saveLogs(){
-  try{ await window.storage.set(LOG_KEY, JSON.stringify(logs)); }
-  catch(e){ console.error('Lỗi lưu lịch sử', e); }
+
+async function syncToCloud() {
+  try {
+    $('#siteSub').textContent = "⏳ Đang đồng bộ lên Google Sheets...";
+    // Lưu một bản backup nội bộ đề phòng mất mạng
+    localStorage.setItem('materials-backup', JSON.stringify(materials));
+    localStorage.setItem('logs-backup', JSON.stringify(logs));
+
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors', // Tránh lỗi chặn bảo mật CORS trên điện thoại
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save',
+        materials: materials,
+        logs: logs
+      })
+    });
+    $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
+  } catch (e) {
+    console.error('Lỗi đồng bộ Cloud:', e);
+    toast('Lỗi kết nối mạng, dữ liệu sẽ được lưu tạm tại thiết bị này');
+  }
+
+
+async function saveMaterials() {
+  await syncToCloud();
 }
 
+async function saveLogs() {
+  await syncToCloud();
+}
 function statusOf(m){
   const min = Number(m.min)||0;
   if(Number(m.qty) <= 0) return 'crit';
