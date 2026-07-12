@@ -567,26 +567,25 @@ async function loadData() {
 async function syncToCloud() {
   try {
     $('#siteSub').textContent = "⏳ Đang đồng bộ lên Google Sheets...";
-    // Lưu một bản backup nội bộ đề phòng mất mạng
     localStorage.setItem('materials-backup', JSON.stringify(materials));
     localStorage.setItem('logs-backup', JSON.stringify(logs));
 
-    const response = await fetch(GOOGLE_SCRIPT_URL, {
+    // BỎ await ĐỂ CHẠY NGẦM, TRÁNH TREO GIAO DIỆN
+    fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
-      mode: 'no-cors', // Tránh lỗi chặn bảo mật CORS trên điện thoại
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'save',
         materials: materials,
         logs: logs
       })
     });
-    $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
+   
+$('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
   } catch (e) {
     console.error('Lỗi đồng bộ Cloud:', e);
     toast('Lỗi kết nối mạng, dữ liệu sẽ được lưu tạm tại thiết bị này');
   }
-
+}
 
 async function saveMaterials() {
   await syncToCloud();
