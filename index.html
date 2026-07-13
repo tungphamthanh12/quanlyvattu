@@ -305,9 +305,10 @@
   </div>
 
   <div class="controls">
-    <div class="tabs">
+  <div class="tabs">
       <div class="tab active" data-tab="list">DANH MỤC</div>
-      <div class="tab" data-tab="log">LỊCH SỬ NHẬP–XUẤT</div>
+      <div class="tab" data-tab="log-in">LỊCH SỬ NHẬP KHO</div>
+      <div class="tab" data-tab="log-out">LỊCH SỬ XUẤT KHO</div>
     </div>
     <div class="filters" id="listFilters">
       <div class="search-box"><input type="text" id="searchInput" placeholder="Tìm mã, tên vật tư..."></div>
@@ -698,12 +699,21 @@ function renderTable(){
 
 function renderLog(){
   const body = $('#logBody');
-  const sorted = [...logs].sort((a,b)=> new Date(b.time)-new Date(a.time));
+
+  let filteredLogs = [...logs];
+  if (activeTab === 'log-in') {
+    filteredLogs = logs.filter(l => l.type === 'in');
+  } else if (activeTab === 'log-out') {
+    filteredLogs = logs.filter(l => l.type === 'out');
+  }
+
+  const sorted = filteredLogs.sort((a,b)=> new Date(b.time)-new Date(a.time));
   $('#logEmpty').style.display = sorted.length ? 'none' : 'block';
+
   body.innerHTML = sorted.map(l=>{
     const color = l.type==='in' ? 'var(--cyan)' : 'var(--amber)';
     const sign = l.type==='in' ? '+' : '−';
-    const label = l.type==='in' ? 'NHẬP' : 'XUẤT';
+    const label = l.type==='in' ? 'NHẬP KHO' : 'XUẤT KHO';
     const dt = new Date(l.time);
     return `<tr>
       <td class="code">${dt.toLocaleDateString('vi-VN')} ${dt.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</td>
@@ -846,10 +856,10 @@ document.querySelectorAll('.tab').forEach(t=>{
   t.onclick = ()=>{
     document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
     t.classList.add('active');
-    activeTab = t.dataset.tab;
-    $('#listPanel').style.display = activeTab==='list' ? '' : 'none';
-    $('#logPanel').style.display = activeTab==='log' ? '' : 'none';
-    $('#listFilters').style.display = activeTab==='list' ? '' : 'none';
+  activeTab = t.dataset.tab;
+    $('#listPanel').style.display = activeTab === 'list' ? '' : 'none';
+    $('#logPanel').style.display = (activeTab === 'log-in' || activeTab === 'log-out') ? '' : 'none';
+    $('#listFilters').style.display = activeTab === 'list' ? '' : 'none';
     render();
   };
 });
