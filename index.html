@@ -542,16 +542,16 @@ function toast(msg){
   clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1800);
 }
 
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwKNPCqPvui2UcoZ4VS_zXNTfJL8cfokobfWk3pEEpMVclodMbH8hqm0_f419srMJurmA/exec";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzibdL5LVYRwf5r5ISsXfODZxYC7XMwoXcQ34qZsvwZG3BJtupTTlZcUuN1eIDDWzMU2Q/exec";
 
 async function loadData() {
   try {
-    $('#siteSub').textContent = "🔄 Đang tải dữ liệu từ Google Sheets...";
+    $('#siteSub').textContent = "🔄 Đang tải dữ liệu...";
     const response = await fetch(`${GOOGLE_SCRIPT_URL}?action=get`);
     const data = await response.json();
     materials = data.materials || [];
     logs = data.logs || [];
-    $('#siteSub').textContent = "Kho vật tư · Xưởng tự động hóa (Đã đồng bộ Cloud)";
+    $('#siteSub').textContent = "Kho vật tư (Đã đồng bộ Cloud)";
   } catch (e) {
     console.error('Lỗi tải dữ liệu Cloud:', e);
     toast('Không thể tải dữ liệu từ Cloud, đang dùng cache tạm');
@@ -568,11 +568,15 @@ async function loadData() {
 async function syncToCloud() {
   try {
     $('#siteSub').textContent = "⏳ Đang đồng bộ lên Google Sheets...";
+    // Sao lưu dự phòng ngay tại bộ nhớ máy
     localStorage.setItem('materials-backup', JSON.stringify(materials));
     localStorage.setItem('logs-backup', JSON.stringify(logs));
 
+    // Đẩy dữ liệu đồng thời lên Google Sheets
     fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
+      mode: 'no-cors', // Ép chế độ gửi ngầm bảo mật
+      headers: { 'Content-Type': 'text/plain' }, // Tránh kích hoạt bộ lọc CORS dữ liệu cấu trúc
       body: JSON.stringify({
         action: 'save',
         materials: materials,
